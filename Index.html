@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Мой Планер</title>
+  <style>
+    :root {
+      --bg: #fbede1;
+      --card-bg: #ffffff;
+      --card-subtle: #fcf8f5;
+      --card-border: #f0e3d5;
+      --text-main: #2b241f;
+      --text-muted: #968c83;
+      --accent-teal: #1f8a70;
+      --accent-teal-active: #156d57;
+      
+      --work-bg: #d4f2e7;
+      --work-text: #0d5f46;
+      --work-dot: #10b981;
+      
+      --off-bg: #fde6d5;
+      --off-text: #a04913;
+      --off-dot: #f97316;
+
+      --income-green: #15803d;
+      --expense-red: #b91c1c;
+      --shadow: 0 4px 14px rgba(60, 35, 15, 0.05);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    body { background-color: var(--bg); color: var(--text-main); padding: 12px; display: flex; justify-content: center; }
+    .container { width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 12px; }
+
+    /* Верхние 4 карточки */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .stat-card {
+      background: var(--card-bg);
+      border-radius: 20px;
+      padding: 12px 14px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .stat-header { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-muted); font-weight: 600; }
+    .stat-card .value { font-size: 18px; font-weight: 800; color: var(--text-main); }
+    .stat-card .subtext { font-size: 10px; color: var(--text-muted); }
+
+    /* Панель месяца */
+    .month-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--card-bg);
+      padding: 6px 10px;
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+    }
+    .month-bar button {
+      background: #f5ede5;
+      color: var(--text-main);
+      border: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 16px;
+    }
+    .month-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      font-size: 15px;
+    }
+
+    /* Карточка календаря */
+    .calendar-card {
+      background: var(--card-bg);
+      padding: 14px 10px 12px;
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      text-align: center;
+      font-weight: 700;
+      color: var(--text-muted);
+      font-size: 11px;
+    }
+    .weekdays .weekend { color: #e06d53; }
+    
+    .calendar-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 5px;
+    }
+    .day-cell {
+      background: var(--card-subtle);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      min-height: 62px;
+      padding: 4px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: transform 0.1s ease;
+      user-select: none;
+    }
+    .day-cell:active { transform: scale(0.95); }
+    
+    .day-cell.faint {
+      background: #faf6f1;
+      border-color: #f7eee4;
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    .cell-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .day-num { font-weight: 700; font-size: 11px; color: var(--text-main); }
+    .status-dot { width: 5px; height: 5px; border-radius: 50%; display: none; }
+
+    /* Подсветка статусов дня */
+    .day-cell.is-work { background: var(--work-bg); border-color: #aae3ce; }
+    .day-cell.is-work .status-dot { display: block; background: var(--work-dot); }
+    
+    .day-cell.is-off { background: var(--off-bg); border-color: #fbd0b0; }
+    .day-cell.is-off .status-dot { display: block; background: var(--off-dot); }
+
+    .day-cell.is-today {
+      border: 1.5px solid #38bdf8;
+      background: #f0f9ff;
+    }
+
+    /* Контент внутри ячейки дня */
+    .day-center {
+      text-align: center;
+      margin: auto 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .day-plus-icon {
+      color: #d1c4b8;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .day-balance {
+      font-size: 9px;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+    .day-balance.plus { color: var(--income-green); }
+    .day-balance.minus { color: var(--expense-red); }
+    .day-balance.zero { color: var(--text-muted); }
+    .day-label-text { font-size: 8px; color: var(--text-muted); }
+
+    .day-weight {
+      font-size: 8px;
+      color: var(--text-muted);
+      text-align: center;
+      font-weight: 600;
+    }
+
+    .btn-add-entry {
+      background: var(--accent-teal);
+      color: #ffffff;
+      border: none;
+      padding: 13px;
+      border-radius: 16px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 4px;
+      text-align: center;
+    }
+    .btn-add-entry:active { background: var(--accent-teal-active); }
+
+    /* Блок итогов за месяц */
+    .summary-card {
+      background: var(--card-bg);
+      border-radius: 24px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .summary-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+    .summary-grid-top {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+    .summary-box {
+      background: #fbf7f2;
+      border-radius: 16px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+    }
+    .summary-row-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .summary-row-val {
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .summary-grid-bottom {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .mini-stat {
+      background: #fbf7f2;
+      border-radius: 14px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .mini-stat-label {
+      font-size: 9px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .mini-stat-val {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    /* Модальное окно */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(43, 36, 31, 0.5);
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 100;
+      backdrop-filter: blur(4px);
+    }
+    .modal {
+      background: #ffffff;
+      border-radius: 24px;
+      max-width: 440px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 6px;
+    }
+    .form-group { display: flex; flex-direction: column; gap: 4px; }
+    .form-group label { font-size: 11px; color: var(--text-muted); font-weight: 700; }
+    
+    input, select, textarea {
+      background: #fbf7f2;
+      border: 1px solid #ebdcd0;
+      color: var(--text-main);
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 14px;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent-teal); outline: none; background: #fff; }
+
+    .expense-item { display: flex; gap: 6px; margin-bottom: 6px; }
+    .btn-remove { background: #fee2e2; border: none; color: #dc2626; border-radius: 8px; width: 34px; cursor: pointer; font-weight: 700; }
+    .btn-secondary { background: #f4ece4; color: var(--text-main); border: none; padding: 8px; border-radius: 10px; cursor: pointer; font-size: 12px; font-weight: 600; }
+    .btn-save { background: var(--accent-teal); color: #ffffff; border: none; padding: 12px; border-radius: 14px; font-weight: 700; font-size: 15px; cursor: pointer; margin-top: 6px; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Верхние карточки -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-header">💼 Заработок</div>
+      <div class="value" id="stat-work-income">0 ₽</div>
+      <div class="subtext">Рабочие дни</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-header">➕ Доп. заработок</div>
+      <div class="value" id="stat-extra-income">0 ₽</div>
+      <div class="subtext">Подработки</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-header">🛒 Расходы</div>
+      <div class="value" style="color: var(--expense-red);" id="stat-expenses">0 ₽</div>
+      <div class="subtext">Всего траты</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-header">👛 На руках</div>
+      <div class="value" style="color: var(--accent-teal);" id="stat-balance">0 ₽</div>
+      <div class="subtext" id="stat-payout-info">ЗП: 0 ₽</div>
+    </div>
+  </div>
+
+  <!-- Навигация по месяцу -->
+  <div class="month-bar">
+    <button type="button" onclick="changeMonth(-1)">‹</button>
+    <div class="month-title">
+      <span>📅</span>
+      <span id="month-label">Август 2026</span>
+    </div>
+    <button type="button" onclick="changeMonth(1)">›</button>
+  </div>
+
+  <!-- Карточка календаря со всеми днями -->
+  <div class="calendar-card">
+    <div class="weekdays">
+      <div>Пн</div><div>Вт</div><div>Ср</div><div>Чт</div><div>Пт</div><div class="weekend">Сб</div><div class="weekend">Вс</div>
+    </div>
+    <div class="calendar-grid" id="calendar-grid"></div>
+    <button type="button" class="btn-add-entry" onclick="openModalForToday()">+ Добавить запись на сегодня</button>
+  </div>
+
+  <!-- Итоги за месяц -->
+  <div class="summary-card">
+    <div class="summary-title">
+      <span>📊</span>
+      <span id="summary-month-title">Итоги за месяц</span>
+    </div>
+
+    <div class="summary-grid-top">
+      <div class="summary-box">
+        <div class="summary-row">
+          <span class="summary-row-label">💼 Заработок (смены)</span>
+          <span class="summary-row-val" id="sum-shift">0 ₽</span>
+        </div>
+        <div class="summary-row">
+          <span class="summary-row-label">➕ Доп. заработок</span>
+          <span class="summary-row-val" id="sum-extra">0 ₽</span>
+        </div>
+        <div class="summary-row" style="border-top: 1px dashed #ebdcd0; padding-top: 4px; margin-top: 2px;">
+          <span class="summary-row-label" style="font-weight: 700; color: var(--text-main);">📈 Общий доход</span>
+          <span class="summary-row-val" style="color: var(--income-green);" id="sum-total-income">0 ₽</span>
+        </div>
+      </div>
+
+      <div class="summary-box">
+        <div class="summary-row">
+          <span class="summary-row-label">🛒 Расходы</span>
+          <span class="summary-row-val" style="color: var(--expense-red);" id="sum-expenses">0 ₽</span>
+        </div>
+        <div class="summary-row">
+          <span class="summary-row-label">💳 Поступило ЗП</span>
+          <span class="summary-row-val" id="sum-payout">0 ₽</span>
+        </div>
+        <div class="summary-row" style="border-top: 1px dashed #ebdcd0; padding-top: 4px; margin-top: 2px;">
+          <span class="summary-row-label" style="font-weight: 700; color: var(--text-main);">👛 Итого на руках</span>
+          <span class="summary-row-val" style="color: var(--accent-teal);" id="sum-net-balance">0 ₽</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="summary-grid-bottom">
+      <div class="mini-stat">
+        <span class="mini-stat-label">🗓️ Рабочих дней</span>
+        <span class="mini-stat-val" id="sum-work-days">0</span>
+      </div>
+      <div class="mini-stat">
+        <span class="mini-stat-label">☕ Выходных</span>
+        <span class="mini-stat-val" id="sum-off-days">0</span>
+      </div>
+      <div class="mini-stat">
+        <span class="mini-stat-label">📊 Средний/день</span>
+        <span class="mini-stat-val" id="sum-avg-shift">0 ₽</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Модальное окно -->
+<div class="modal-overlay" id="day-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modal-date-title" style="font-size: 16px; font-weight: 800;">Настройки дня</h3>
+      <button type="button" onclick="closeModal()" style="background:transparent; border:none; color:var(--text-muted); font-size:20px; cursor:pointer;">✕</button>
+    </div>
+
+    <div class="form-group">
+      <label>Тип дня</label>
+      <select id="day-type" onchange="handleTypeChange()">
+        <option value="none">Обычный день</option>
+        <option value="work">Рабочий день (7200 ₽)</option>
+        <option value="off">Выходной</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label>Заработано за смену (₽)</label>
+      <input type="number" id="shift-income" value="0">
+    </div>
+
+    <div class="form-group">
+      <label>Дополнительный заработок (₽)</label>
+      <input type="number" id="extra-income" placeholder="0">
+    </div>
+
+    <div class="form-group">
+      <label>Поступившая ЗП на карту (₽)</label>
+      <input type="number" id="actual-payout" placeholder="0">
+    </div>
+
+    <div class="form-group">
+      <label>Вес сегодня (кг)</label>
+      <input type="number" step="0.1" id="daily-weight" placeholder="например 78.5">
+    </div>
+
+    <div class="form-group">
+      <label>Траты за день</label>
+      <div id="expenses-list"></div>
+      <button type="button" class="btn-secondary" onclick="addExpenseRow()">+ Добавить трату</button>
+    </div>
+
+    <div class="form-group">
+      <label>Заметки / Задачи</label>
+      <textarea id="daily-tasks" rows="2" placeholder="Что запланировано..."></textarea>
+    </div>
+
+    <button type="button" class="btn-save" onclick="saveDayData()">✓ Сохранить</button>
+  </div>
+</div>
+
+<script>
+  let currentDate = new Date();
+  let selectedKey = null;
+  const WORK_RATE = 7200;
+  let inMemoryDb = {};
+
+  // Безопасное хранилище
+  function getStorageData() {
+    try {
+      const stored = localStorage.getItem('planner_calendar_db');
+      return stored ? JSON.parse(stored) : inMemoryDb;
+    } catch(e) {
+      return inMemoryDb;
+    }
+  }
+
+  function setStorageData(data) {
+    inMemoryDb = data;
+    try {
+      localStorage.setItem('planner_calendar_db', JSON.stringify(data));
+    } catch(e) {}
+  }
+
+  function renderCalendar() {
+    const grid = document.getElementById('calendar-grid');
+    if (!grid) return;
+    grid.innerHTML = '';
+
+    const year = currentDate.getFullYear();
+    const month = currentDate.getMonth();
+
+    const monthNames = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
+    const monthText = `${monthNames[month]} ${year}`;
+    
+    document.getElementById('month-label').textContent = monthText;
+    document.getElementById('summary-month-title').textContent = `Итоги за ${monthNames[month].toLowerCase()} ${year}`;
+
+    const firstDayIndex = (new Date(year, month, 1).getDay() + 6) % 7;
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const prevMonthDays = new Date(year, month, 0).getDate();
+    const data = getStorageData();
+
+    const now = new Date();
+    const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+    // Дни предыдущего месяца (бледные)
+    for (let i = firstDayIndex - 1; i >= 0; i--) {
+      const dayNum = prevMonthDays - i;
+      const cell = document.createElement('div');
+      cell.className = 'day-cell faint';
+      cell.innerHTML = `<div class="cell-top"><span class="day-num">${dayNum}</span></div>`;
+      grid.appendChild(cell);
+    }
+
+    // Дни текущего месяца
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dateKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const dayData = data[dateKey] || {};
+
+      const cell = document.createElement('div');
+      cell.className = 'day-cell';
+      
+      if (dateKey === todayKey) cell.classList.add('is-today');
+      if (dayData.type === 'work') cell.classList.add('is-work');
+      if (dayData.type === 'off') cell.classList.add('is-off');
+
+      const shift = Number(dayData.shiftIncome) || 0;
+      const extra = Number(dayData.extraIncome) || 0;
+      const payout = Number(dayData.payout) || 0;
+      const expensesTotal = (dayData.expenses || []).reduce((acc, curr) => acc + (Number(curr.amount) || 0), 0);
+
+      const dayTotalIncome = shift + extra + payout;
+      const dayNet = dayTotalIncome - expensesTotal;
+
+      let centerContent = '<span class="day-plus-icon">+</span>';
+      const hasFinancialData = dayTotalIncome > 0 || expensesTotal > 0 || dayData.type === 'work' || dayData.type === 'off';
+
+      if (hasFinancialData) {
+        if (dayData.type === 'off' && dayTotalIncome === 0 && expensesTotal === 0) {
+          centerContent = `<div class="day-balance zero">Выходной</div>`;
+        } else if (dayNet > 0) {
+          centerContent = `<div class="day-balance plus">+${dayNet.toLocaleString()} ₽</div>`;
+        } else if (dayNet < 0) {
+          centerContent = `<div class="day-balance minus">${dayNet.toLocaleString()} ₽</div>`;
+        } else {
+          centerContent = `<div class="day-balance zero">0 ₽</div>`;
+        }
+      }
+
+      let weightHtml = dayData.weight ? `<div class="day-weight">${dayData.weight} кг</div>` : '';
+
+      cell.innerHTML = `
+        <div class="cell-top">
+          <span class="day-num">${d}</span>
+          <span class="status-dot"></span>
+        </div>
+        <div class="day-center">${centerContent}</div>
+        ${weightHtml}
+      `;
+
+      cell.onclick = () => openModal(dateKey);
+      grid.appendChild(cell);
+    }
+
+    calculateTotalStats();
+  }
+
+  function changeMonth(delta) {
+    currentDate.setMonth(currentDate.getMonth() + delta);
+    renderCalendar();
+  }
+
+  function openModalForToday() {
+    const today = new Date();
+    const dateKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    openModal(dateKey);
+  }
+
+  function openModal(dateKey) {
+    selectedKey = dateKey;
+    document.getElementById('modal-date-title').textContent = `День: ${dateKey}`;
+
+    const data = getStorageData()[dateKey] || {};
+    document.getElementById('day-type').value = data.type || 'none';
+    document.getElementById('shift-income').value = data.shiftIncome !== undefined ? data.shiftIncome : 0;
+    document.getElementById('extra-income').value = data.extraIncome || '';
+    document.getElementById('actual-payout').value = data.payout || '';
+    document.getElementById('daily-weight').value = data.weight || '';
+    document.getElementById('daily-tasks').value = data.tasks || '';
+
+    const list = document.getElementById('expenses-list');
+    list.innerHTML = '';
+    (data.expenses || []).forEach(exp => addExpenseRow(exp.title, exp.amount));
+
+    document.getElementById('day-modal').style.display = 'flex';
+  }
+
+  function closeModal() {
+    document.getElementById('day-modal').style.display = 'none';
+  }
+
+  function handleTypeChange() {
+    const type = document.getElementById('day-type').value;
+    const shiftInput = document.getElementById('shift-income');
+    if (type === 'work' && Number(shiftInput.value) === 0) {
+      shiftInput.value = WORK_RATE;
+    } else if (type === 'off') {
+      shiftInput.value = 0;
+    }
+  }
+
+  function addExpenseRow(title = '', amount = '') {
+    const list = document.getElementById('expenses-list');
+    const row = document.createElement('div');
+    row.className = 'expense-item';
+    row.innerHTML = `
+      <input type="text" placeholder="На что ушло" value="${title}" style="flex: 2;">
+      <input type="number" placeholder="Сумма" value="${amount}" style="flex: 1;">
+      <button type="button" class="btn-remove" onclick="this.parentElement.remove()">✕</button>
+    `;
+    list.appendChild(row);
+  }
+
+  function saveDayData() {
+    const data = getStorageData();
+    const expRows = document.querySelectorAll('#expenses-list .expense-item');
+    const expenses = [];
+
+    expRows.forEach(row => {
+      const inputs = row.querySelectorAll('input');
+      const title = inputs[0].value.trim();
+      const amount = Number(inputs[1].value) || 0;
+      if (title || amount) expenses.push({ title, amount });
+    });
+
+    data[selectedKey] = {
+      type: document.getElementById('day-type').value,
+      shiftIncome: Number(document.getElementById('shift-income').value) || 0,
+      extraIncome: Number(document.getElementById('extra-income').value) || 0,
+      payout: Number(document.getElementById('actual-payout').value) || 0,
+      weight: document.getElementById('daily-weight').value || '',
+      tasks: document.getElementById('daily-tasks').value.trim(),
+      expenses: expenses
+    };
+
+    setStorageData(data);
+    closeModal();
+    renderCalendar();
+  }
+
+  function calculateTotalStats() {
+    const data = getStorageData();
+    const year = currentDate.getFullYear();
+    const month = currentDate.getMonth();
+    const monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
+
+    let shiftTotal = 0;
+    let extraTotal = 0;
+    let expTotal = 0;
+    let payoutTotal = 0;
+    let workDaysCount = 0;
+    let offDaysCount = 0;
+
+    Object.keys(data).forEach(key => {
+      if (key.startsWith(monthPrefix)) {
+        const item = data[key];
+        shiftTotal += Number(item.shiftIncome) || 0;
+        extraTotal += Number(item.extraIncome) || 0;
+        payoutTotal += Number(item.payout) || 0;
+
+        if (item.type === 'work') workDaysCount++;
+        if (item.type === 'off') offDaysCount++;
+
+        if (item.expenses) {
+          item.expenses.forEach(e => expTotal += Number(e.amount) || 0);
+        }
+      }
+    });
+
+    const totalIncome = shiftTotal + extraTotal;
+    const netBalance = (payoutTotal + extraTotal) - expTotal;
+    const avgShift = workDaysCount > 0 ? Math.round(shiftTotal / workDaysCount) : 0;
+
+    document.getElementById('stat-work-income').textContent = `${shiftTotal.toLocaleString()} ₽`;
+    document.getElementById('stat-extra-income').textContent = `${extraTotal.toLocaleString()} ₽`;
+    document.getElementById('stat-expenses').textContent = `${expTotal.toLocaleString()} ₽`;
+    document.getElementById('stat-balance').textContent = `${netBalance.toLocaleString()} ₽`;
+    document.getElementById('stat-payout-info').textContent = `ЗП: ${payoutTotal.toLocaleString()} ₽`;
+
+    document.getElementById('sum-shift').textContent = `${shiftTotal.toLocaleString()} ₽`;
+    document.getElementById('sum-extra').textContent = `${extraTotal.toLocaleString()} ₽`;
+    document.getElementById('sum-total-income').textContent = `${totalIncome.toLocaleString()} ₽`;
+    document.getElementById('sum-expenses').textContent = `${expTotal.toLocaleString()} ₽`;
+    document.getElementById('sum-payout').textContent = `${payoutTotal.toLocaleString()} ₽`;
+    document.getElementById('sum-net-balance').textContent = `${netBalance.toLocaleString()} ₽`;
+    
+    document.getElementById('sum-work-days').textContent = workDaysCount;
+    document.getElementById('sum-off-days').textContent = offDaysCount;
+    document.getElementById('sum-avg-shift').textContent = `${avgShift.toLocaleString()} ₽`;
+  }
+
+  // Запуск при старте
+  renderCalendar();
+</script>
+</body>
+</html>
